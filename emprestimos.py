@@ -44,7 +44,7 @@ def emprestar(usuario_id, livro_id, data=None):
 
 def calcular_multa(emp, data_devolucao):
     if data_devolucao > emp["data_prevista"]:
-        dias = (data_devolucao - emp["data_prevista"]).days + 1
+        dias = (data_devolucao - emp["data_prevista"]).days
         return dias * MULTA_POR_DIA
     return 0.0
 
