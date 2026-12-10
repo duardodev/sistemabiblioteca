@@ -23,9 +23,10 @@ def buscar_por_id(livro_id):
 
 
 def buscar_por_titulo(termo):
+    termo_lower = termo.lower()
     resultado = []
     for l in LIVROS:
-        if termo in l["titulo"]:
+        if termo_lower in l["titulo"].lower():
             resultado.append(l)
     return resultado
 
