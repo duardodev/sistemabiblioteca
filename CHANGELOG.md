@@ -11,6 +11,7 @@ Todas as alterações relevantes deste projeto serão registadas neste ficheiro.
 - *(Registar aqui novas funcionalidades com testes, ex.: filtro de empréstimos)*[cite: 3]
 
 ### Preventiva
+- Refatoracao do resumo e documentacao dos modulos.
 - Adição inicial do `CHANGELOG.md` e atualização da documentação do projeto.
 - *(Registar aqui refatorações que não alteram o comportamento e melhorias de docstrings/README)*
 

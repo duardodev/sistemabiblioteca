@@ -1,3 +1,5 @@
+"""Operacoes de cadastro e consulta de livros."""
+
 LIVROS = []
 
 
