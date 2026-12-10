@@ -28,12 +28,11 @@ def buscar_por_id(livro_id):
 
 
 def buscar_por_titulo(termo):
-    """Busca livros cujo título contenha o termo informado (sem diferenciar maiúsculas/minúsculas)."""
-    termo_normalizado = termo.lower()
+    termo_lower = termo.lower()
     resultado = []
-    for livro in LIVROS:
-        if termo_normalizado in livro["titulo"].lower():
-            resultado.append(livro)
+    for l in LIVROS:
+        if termo_lower in l["titulo"].lower():
+            resultado.append(l)
     return resultado
 
 
