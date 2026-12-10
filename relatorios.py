@@ -1,4 +1,5 @@
-import os, sys
+"""Relatorios e indicadores consolidados da biblioteca."""
+
 from datetime import datetime
 
 import livros
@@ -6,6 +7,7 @@ import emprestimos
 
 
 def livros_atrasados(hoje=None):
+    """Retorna os emprestimos nao devolvidos cuja data prevista passou."""
     if hoje is None:
         hoje = datetime.utcnow().date()
     lista = []
@@ -16,6 +18,7 @@ def livros_atrasados(hoje=None):
 
 
 def livros_mais_emprestados(top=3):
+    """Retorna os livros mais emprestados em ordem decrescente."""
     contagem = {}
     for e in emprestimos.EMPRESTIMOS:
         contagem[e["livro_id"]] = contagem.get(e["livro_id"], 0) + 1
@@ -27,7 +30,7 @@ def livros_mais_emprestados(top=3):
     return resultado
 
 
-def taxa_ocupacao():
+def _totais_acervo():
     total = 0
     disp = 0
     for l in livros.LIVROS:
@@ -39,25 +42,15 @@ def taxa_ocupacao():
 
 
 def imprimir_resumo():
+    """Imprime no terminal o resumo consolidado da biblioteca."""
     print("===== RESUMO DA BIBLIOTECA =====")
-    t = 0
-    for l in livros.LIVROS:
-        t = t + l["copias"]
-    print("Total de exemplares:", t)
-    d = 0
-    for l in livros.LIVROS:
-        d = d + l["disponiveis"]
-    print("Disponiveis:", d)
-    a = 0
-    for e in emprestimos.EMPRESTIMOS:
-        if e["devolvido_em"] is None:
-            a = a + 1
-    print("Emprestimos ativos:", a)
-    r = 0
-    for e in emprestimos.EMPRESTIMOS:
-        if e["devolvido_em"] is not None:
-            r = r + 1
-    print("Emprestimos encerrados:", r)
+    total, disponiveis = _totais_acervo()
+    ativos = sum(1 for e in emprestimos.EMPRESTIMOS if e["devolvido_em"] is None)
+    encerrados = sum(1 for e in emprestimos.EMPRESTIMOS if e["devolvido_em"] is not None)
+    print("Total de exemplares:", total)
+    print("Disponiveis:", disponiveis)
+    print("Emprestimos ativos:", ativos)
+    print("Emprestimos encerrados:", encerrados)
     atr = livros_atrasados()
     print("Atrasados:", len(atr))
     for e in atr:

@@ -1,3 +1,5 @@
+"""Operacoes de emprestimos e devolucoes."""
+
 from datetime import date, timedelta
 
 import livros

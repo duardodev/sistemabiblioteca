@@ -1,3 +1,5 @@
+"""Persistencia dos dados da biblioteca em JSON."""
+
 import json
 from datetime import datetime
 
