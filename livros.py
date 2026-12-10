@@ -31,6 +31,14 @@ def buscar_por_titulo(termo):
     return resultado
 
 
+def buscar_por_autor(termo):
+    termo_normalizado = termo.lower()
+    return [
+        livro for livro in LIVROS
+        if termo_normalizado in livro["autor"].lower()
+    ]
+
+
 def listar_livros():
     return list(LIVROS)
 

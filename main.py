@@ -13,6 +13,7 @@ def menu():
     print("4 - Emprestar livro")
     print("5 - Devolver livro")
     print("6 - Resumo")
+    print("7 - Buscar livro por autor")
     print("0 - Sair")
     return input("Opcao: ")
 
@@ -63,6 +64,13 @@ def main():
                 print("Erro:", erro)
         elif op == "6":
             relatorios.imprimir_resumo()
+        elif op == "7":
+            termo = input("Autor (ou parte): ")
+            achados = livros.buscar_por_autor(termo)
+            if len(achados) == 0:
+                print("Nenhum livro encontrado")
+            for l in achados:
+                print(l["id"], l["titulo"], "-", l["autor"], "(", l["disponiveis"], "/", l["copias"], ")")
         elif op == "0":
             storage.salvar()
             break

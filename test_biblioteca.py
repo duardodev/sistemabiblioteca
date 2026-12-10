@@ -38,6 +38,13 @@ def test_buscar_livro_case_insensitive():
     assert achados[0]["titulo"] == "Dom Casmurro"
 
 
+def test_buscar_livro_por_autor_case_insensitive():
+    livros.cadastrar_livro("Dom Casmurro", "Machado de Assis", 1899)
+    achados = livros.buscar_por_autor("machado")
+    assert len(achados) == 1
+    assert achados[0]["autor"] == "Machado de Assis"
+
+
 def test_cadastrar_usuario_email_invalido():
     with pytest.raises(ValueError, match="Email invalido"):
         usuarios.cadastrar_usuario("Ana", "ana.sem.arroba")

@@ -166,6 +166,9 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/livros":
             if metodo == "GET":
                 termo = query.get("q", [""])[0]
+                autor = query.get("autor", [""])[0]
+                if autor:
+                    return 200, livros.buscar_por_autor(autor)
                 lista = livros.buscar_por_titulo(termo) if termo else livros.listar_livros()
                 return 200, lista
             if metodo == "POST":
