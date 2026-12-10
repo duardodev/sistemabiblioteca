@@ -22,7 +22,7 @@ def livros_mais_emprestados(top=3):
     contagem = {}
     for e in emprestimos.EMPRESTIMOS:
         contagem[e["livro_id"]] = contagem.get(e["livro_id"], 0) + 1
-    ordenado = sorted(contagem.items(), key=lambda x: x[1])
+    ordenado = sorted(contagem.items(), key=lambda x: x[1], reverse=True)
     resultado = []
     for livro_id, qtd in ordenado[:top]:
         l = livros.buscar_por_id(livro_id)
@@ -36,12 +36,6 @@ def _totais_acervo():
     for l in livros.LIVROS:
         total = total + l["copias"]
         disp = disp + l["disponiveis"]
-    return total, disp
-
-
-def taxa_ocupacao():
-    """Calcula o percentual de ocupacao do acervo."""
-    total, disp = _totais_acervo()
     if total == 0:
         return 0.0
     return (total - disp) / total * 100
