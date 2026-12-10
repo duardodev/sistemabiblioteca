@@ -11,11 +11,41 @@ MULTA_POR_DIA = 0.5
 
 
 def emprestimos_ativos_do_usuario(usuario_id):
-    return [e for e in EMPRESTIMOS
-            if e["usuario_id"] == usuario_id and e["devolvido_em"] is None]
+    """Retorna os empréstimos ainda não devolvidos de um usuário."""
+    return [
+        e for e in EMPRESTIMOS
+        if e["usuario_id"] == usuario_id and e["devolvido_em"] is None
+    ]
+
+
+def _buscar_emprestimo_por_id(emprestimo_id):
+    """Busca um empréstimo pelo ID e retorna o registro ou None."""
+    for e in EMPRESTIMOS:
+        if e["id"] == emprestimo_id:
+            return e
+    return None
+
+
+def filtrar_emprestimos(status="todos", usuario_id=None):
+    """Filtra empréstimos por status ('todos', 'ativos', 'devolvidos') e usuário."""
+    status_validos = ("todos", "ativos", "devolvidos")
+    if status not in status_validos:
+        raise ValueError("Status de emprestimo invalido")
+
+    resultado = []
+    for emp in EMPRESTIMOS:
+        if usuario_id is not None and emp["usuario_id"] != usuario_id:
+            continue
+        if status == "ativos" and emp["devolvido_em"] is not None:
+            continue
+        if status == "devolvidos" and emp["devolvido_em"] is None:
+            continue
+        resultado.append(emp)
+    return resultado
 
 
 def emprestar(usuario_id, livro_id, data=None):
+    """Registra um novo empréstimo com prazo padrão e atualiza exemplares disponíveis."""
     if data is None:
         data = date.today()
     u = usuarios.buscar_por_id(usuario_id)
@@ -28,6 +58,9 @@ def emprestar(usuario_id, livro_id, data=None):
         raise ValueError("Livro sem copias disponiveis")
     if len(emprestimos_ativos_do_usuario(usuario_id)) >= LIMITE_EMPRESTIMOS:
         raise ValueError("Limite de emprestimos atingido")
+    if l["disponiveis"] <= 0:
+        raise ValueError("Sem exemplares disponiveis")
+
     l["disponiveis"] = l["disponiveis"] - 1
     novo_id = max([e["id"] for e in EMPRESTIMOS], default=0) + 1
     emp = {
@@ -43,6 +76,7 @@ def emprestar(usuario_id, livro_id, data=None):
 
 
 def calcular_multa(emp, data_devolucao):
+    """Calcula a multa por atraso com base na diferença de dias após a data prevista."""
     if data_devolucao > emp["data_prevista"]:
         dias = (data_devolucao - emp["data_prevista"]).days
         return dias * MULTA_POR_DIA
@@ -50,6 +84,7 @@ def calcular_multa(emp, data_devolucao):
 
 
 def devolver(emprestimo_id, data=None):
+    """Registra a devolução de um empréstimo, repõe o exemplar e retorna a multa."""
     if data is None:
         data = date.today()
     for e in EMPRESTIMOS:
