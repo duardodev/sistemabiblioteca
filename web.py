@@ -30,6 +30,8 @@ TIPOS = {
 
 
 class ErroApi(Exception):
+    """Exceção HTTP para respostas de erro da API JSON."""
+
     def __init__(self, status, mensagem):
         super().__init__(mensagem)
         self.status = status
@@ -37,51 +39,43 @@ class ErroApi(Exception):
 
 
 def _serializar(obj):
+    """Serializa tipos de data para ISO 8601 no JSON."""
     if isinstance(obj, date):
         return obj.isoformat()
     raise TypeError(f"Tipo nao serializavel: {type(obj)}")
 
 
-def _emprestimo_detalhado(e):
-    livro = livros.buscar_por_id(e["livro_id"])
-    usuario = usuarios.buscar_por_id(e["usuario_id"])
+def _emprestimo_detalhado(emp):
+    """Enriquece um empréstimo com título do livro e nome do usuário."""
+    livro = livros.buscar_por_id(emp["livro_id"])
+    usuario = usuarios.buscar_por_id(emp["usuario_id"])
     return {
-        **e,
+        **emp,
         "livro_titulo": livro["titulo"] if livro else None,
         "usuario_nome": usuario["nome"] if usuario else None,
     }
 
 
 def _resumo():
-    exemplares = sum(l["copias"] for l in livros.LIVROS)
-    disponiveis = sum(l["disponiveis"] for l in livros.LIVROS)
-    ativos = sum(1 for e in emprestimos.EMPRESTIMOS if e["devolvido_em"] is None)
-    encerrados = len(emprestimos.EMPRESTIMOS) - ativos
-
-    try:
-        ocupacao = relatorios.taxa_ocupacao()
-    except ZeroDivisionError:
-        ocupacao = None
-
-    try:
-        mais = [{"titulo": t, "quantidade": q}
-                for t, q in relatorios.livros_mais_emprestados()]
-    except (TypeError, KeyError):
-        # livro emprestado que foi removido do acervo
-        mais = None
-
+    """Monta os dados do resumo geral da biblioteca para a API."""
+    dados = relatorios.gerar_resumo_dados()
+    mais = [
+        {"titulo": titulo, "quantidade": qtd}
+        for titulo, qtd in dados["mais_emprestados"]
+    ]
     return {
-        "exemplares": exemplares,
-        "disponiveis": disponiveis,
-        "emprestimos_ativos": ativos,
-        "emprestimos_encerrados": encerrados,
-        "atrasados": [_emprestimo_detalhado(e) for e in relatorios.livros_atrasados()],
+        "exemplares": dados["total_exemplares"],
+        "disponiveis": dados["disponiveis"],
+        "emprestimos_ativos": dados["emprestimos_ativos"],
+        "emprestimos_encerrados": dados["emprestimos_encerrados"],
+        "atrasados": [_emprestimo_detalhado(e) for e in dados["atrasados"]],
         "mais_emprestados": mais,
-        "ocupacao": ocupacao,
+        "ocupacao": dados["taxa_ocupacao"],
     }
 
 
 def _int(valor, campo):
+    """Converte um valor para inteiro ou levanta ErroApi 400."""
     try:
         return int(valor)
     except (TypeError, ValueError):
@@ -89,6 +83,7 @@ def _int(valor, campo):
 
 
 def _texto(dados, campo):
+    """Extrai um campo textual obrigatório do corpo JSON."""
     valor = dados.get(campo)
     if not isinstance(valor, str):
         raise ErroApi(400, f"Campo '{campo}' obrigatorio")
@@ -96,11 +91,14 @@ def _texto(dados, campo):
 
 
 class Handler(BaseHTTPRequestHandler):
+    """Manipulador HTTP para arquivos estáticos e rotas da API JSON."""
+
     server_version = "BibliotecaWeb/1.0"
 
     # ---- utilitarios ---------------------------------------------------
 
     def _responder(self, status, corpo):
+        """Envia uma resposta JSON com codificação UTF-8."""
         dados = json.dumps(corpo, default=_serializar, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -109,7 +107,13 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(dados)
 
     def _ler_json(self):
-        tamanho = int(self.headers.get("Content-Length") or 0)
+        """Lê e valida o corpo JSON da requisição."""
+        try:
+            tamanho = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ErroApi(400, "Cabecalho Content-Length invalido")
+        if tamanho < 0:
+            raise ErroApi(400, "Cabecalho Content-Length invalido")
         if tamanho == 0:
             return {}
         try:
@@ -121,6 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         return dados
 
     def _servir_estatico(self, caminho):
+        """Serve arquivos seguros da pasta `static/`."""
         if caminho in ("", "/"):
             caminho = "/index.html"
         nome = os.path.normpath(caminho.lstrip("/"))
@@ -141,6 +146,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(dados)
 
     def _despachar(self, metodo):
+        """Encaminha requisições estáticas ou rotas da API e trata erros."""
         url = urlparse(self.path)
         caminho = url.path.rstrip("/") or "/"
         if not caminho.startswith("/api/"):
@@ -163,6 +169,7 @@ class Handler(BaseHTTPRequestHandler):
     # ---- rotas ---------------------------------------------------------
 
     def _rota_api(self, metodo, caminho, query):
+        """Resolve os endpoints da API JSON."""
         if caminho == "/api/livros":
             if metodo == "GET":
                 termo = query.get("q", [""])[0]
@@ -173,9 +180,12 @@ class Handler(BaseHTTPRequestHandler):
                 titulo = _texto(d, "titulo").strip()
                 if not titulo:
                     raise ErroApi(400, "Titulo obrigatorio")
+                autor = _texto(d, "autor").strip()
+                if not autor:
+                    raise ErroApi(400, "Autor obrigatorio")
                 livro = livros.cadastrar_livro(
                     titulo,
-                    _texto(d, "autor").strip(),
+                    autor,
                     _int(d.get("ano"), "ano"),
                     _int(d.get("copias", 1), "copias"),
                 )
@@ -199,7 +209,14 @@ class Handler(BaseHTTPRequestHandler):
 
         if caminho == "/api/emprestimos":
             if metodo == "GET":
-                return 200, [_emprestimo_detalhado(e) for e in emprestimos.EMPRESTIMOS]
+                status_filtro = query.get("status", ["todos"])[0]
+                usuario_param = query.get("usuario_id", [None])[0]
+                usuario_id = _int(usuario_param, "usuario_id") if usuario_param is not None else None
+                lista = emprestimos.filtrar_emprestimos(
+                    status=status_filtro,
+                    usuario_id=usuario_id,
+                )
+                return 200, [_emprestimo_detalhado(e) for e in lista]
             if metodo == "POST":
                 d = self._ler_json()
                 e = emprestimos.emprestar(
@@ -221,16 +238,20 @@ class Handler(BaseHTTPRequestHandler):
         raise ErroApi(404, "Rota nao encontrada")
 
     def do_GET(self):
+        """Trata requisições HTTP GET."""
         self._despachar("GET")
 
     def do_POST(self):
+        """Trata requisições HTTP POST."""
         self._despachar("POST")
 
     def do_DELETE(self):
+        """Trata requisições HTTP DELETE."""
         self._despachar("DELETE")
 
 
 def main():
+    """Inicia o servidor HTTP da biblioteca na porta informada ou 8000."""
     porta = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     os.makedirs("dados", exist_ok=True)
     storage.carregar()
